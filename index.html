@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocuShare</title>
+<style>
+:root{--bg:#f3f5f7;--surface:#fff;--ink:#172033;--muted:#566277;--line:#d5dbe3;--accent:#1f4fd8;--accent-d:#1740b0;--accent-soft:#e8eefc;--ok:#17734f;--ok-soft:#e3f3ec;--warn:#9a5700;--warn-soft:#fdf0dc;--bad:#b3261e;--bad-soft:#fbeceb;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
+.wrap{max-width:68rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
+header{margin-bottom:2.25rem}
+.brand{font:700 1.7rem/1.1 var(--serif);letter-spacing:-.01em;margin:0}
+.lead{margin:.4rem 0 0;color:var(--muted)}
+h2{font:700 1.3rem/1.2 var(--serif);margin:0 0 1.1rem}
+.layout{display:grid;gap:2.5rem;align-items:start}
+@media(min-width:56rem){.layout{grid-template-columns:23rem minmax(0,1fr)}.panel{position:sticky;top:1.5rem}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:1.5rem}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+:focus-visible{outline:3px solid #e0a800;outline-offset:2px}
+
+/* drop zone */
+.drop{display:block;text-align:center;padding:1.6rem 1rem;border:2px dashed var(--line);border-radius:6px;cursor:pointer;transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop:focus-within{outline:3px solid #e0a800;outline-offset:2px}
+.drop.has-file{border-style:solid;border-color:var(--accent);background:var(--accent-soft)}
+.drop-main{display:block;font-weight:600;overflow-wrap:anywhere}
+.drop-sub{display:block;margin-top:.25rem;font-size:.85rem;color:var(--muted)}
+
+/* expiry choice */
+fieldset{border:0;margin:1.4rem 0 0;padding:0}
+legend{font-weight:600;font-size:.9rem;margin-bottom:.5rem;padding:0}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.2rem,1fr));gap:.4rem}
+.seg label{position:relative}
+.seg span{display:block;text-align:center;padding:.55rem .4rem;border:1px solid var(--line);border-radius:4px;font-size:.9rem;cursor:pointer;background:#fff}
+.seg input:checked+span{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-d);font-weight:600}
+.seg input:focus-visible+span{outline:3px solid #e0a800;outline-offset:2px}
+
+/* buttons */
+button{font:600 .95rem var(--sans);cursor:pointer;border-radius:4px;min-height:2.75rem;padding:.5rem 1rem;border:1px solid transparent}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{width:100%;margin-top:1.4rem;background:var(--accent);color:#fff}
+.primary:hover:not(:disabled){background:var(--accent-d)}
+.quiet{background:#fff;color:var(--ink);border-color:var(--line)}
+.quiet:hover:not(:disabled){border-color:var(--ink)}
+.danger{background:var(--bad);color:#fff}
+.danger-line{background:#fff;color:var(--bad);border-color:#e3b9b6}
+.danger-line:hover:not(:disabled){background:var(--bad-soft)}
+
+#bar{width:100%;height:.5rem;margin-top:1rem;accent-color:var(--accent)}
+#bar[hidden],#result[hidden],#empty[hidden],#retry[hidden]{display:none}
+#status{min-height:1.4em;margin:.8rem 0 0;font-size:.9rem;color:var(--muted)}
+#status.error{color:var(--bad)}
+
+/* result */
+#result{margin-top:1.5rem;padding-top:1.4rem;border-top:1px solid var(--line)}
+#result h3{margin:0 0 .6rem;font-size:1rem}
+.row{display:flex;gap:.5rem}
+#link{flex:1;min-width:0;padding:.55rem .6rem;border:1px solid var(--line);border-radius:4px;font:.82rem ui-monospace,Consolas,monospace;background:var(--bg)}
+#countdown{margin:.8rem 0 .4rem;font-weight:600}
+#countdown.expired{color:var(--bad)}
+
+/* fuse: how much of the link's life is left */
+.fuse{height:5px;background:var(--line);border-radius:3px;overflow:hidden}
+.fuse i{display:block;height:100%;width:100%;background:var(--accent);transition:width 1s linear}
+.fuse i.low{background:var(--warn)}
+
+/* links list */
+.list-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.75rem;margin-bottom:.4rem}
+.list-head h2{margin:0}
+.tabs{display:flex;gap:.3rem}
+.tabs button{min-height:2.25rem;padding:.3rem .8rem;background:transparent;color:var(--muted);border-color:var(--line);font-weight:500}
+.tabs button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:600}
+#list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.5rem 1rem;align-items:center;padding:1rem 0;border-bottom:1px solid var(--line)}
+.ext{min-width:3.4rem;text-align:center;padding:.4rem .45rem;border-radius:4px;background:var(--accent-soft);color:var(--accent-d);font:600 .82rem var(--sans)}
+.dead .ext{background:#e6e9ed;color:var(--muted)}
+.fname{margin:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dead .fname{color:var(--muted);text-decoration:line-through}
+.sub{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem .7rem;margin:.2rem 0 0;font-size:.85rem;color:var(--muted)}
+.info .fuse{margin-top:.55rem;max-width:22rem}
+.badge{padding:.05rem .55rem;border-radius:999px;font-size:.78rem;font-weight:600}
+.badge.active{background:var(--ok-soft);color:var(--ok)}
+.badge.expired{background:var(--warn-soft);color:var(--warn)}
+.badge.revoked{background:var(--bad-soft);color:var(--bad)}
+.acts{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+.acts button{min-height:2.25rem;padding:.35rem .8rem;font-size:.88rem}
+.ask{font-size:.88rem;font-weight:600}
+.empty{padding:2.2rem 0;color:var(--muted)}
+.empty p{margin:0 0 .75rem}
+@media(max-width:36rem){.item{grid-template-columns:auto minmax(0,1fr)}.acts{grid-column:1/-1;justify-content:flex-start}.acts button{min-height:2.75rem}}
+
+#toast{position:fixed;left:50%;bottom:1.5rem;transform:translate(-50%,1rem);background:var(--ink);color:#fff;padding:.7rem 1.1rem;border-radius:4px;font-size:.92rem;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--bad)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1 class="brand">DocuShare</h1>
+    <p class="lead">Send a document. The link stops working when you say.</p>
+  </header>
+
+  <div class="layout">
+    <section class="panel" aria-labelledby="send-h">
+      <h2 id="send-h">Share a document</h2>
+
+      <label class="drop" id="drop" for="file">
+        <input id="file" class="sr" type="file" accept=".pdf,.txt,.doc,.docx,.xlsx,.png,.jpg,.jpeg">
+        <span class="drop-main" id="dropMain">Drop a document here, or choose one</span>
+        <span class="drop-sub" id="dropSub">PDF, Word, Excel, text, PNG or JPG, up to 25 MB</span>
+      </label>
+
+      <fieldset>
+        <legend>Link works for</legend>
+        <div class="seg">
+          <label><input class="sr" type="radio" name="expiry" value="900"><span>15 minutes</span></label>
+          <label><input class="sr" type="radio" name="expiry" value="3600" checked><span>1 hour</span></label>
+          <label><input class="sr" type="radio" name="expiry" value="21600"><span>6 hours</span></label>
+          <label><input class="sr" type="radio" name="expiry" value="86400"><span>24 hours</span></label>
+          <label><input class="sr" type="radio" name="expiry" value="604800"><span>7 days</span></label>
+        </div>
+      </fieldset>
+
+      <button class="primary" id="go" disabled>Upload and create link</button>
+      <progress id="bar" value="0" max="100" hidden></progress>
+      <p id="status" role="status"></p>
+
+      <div id="result" hidden>
+        <h3>Your link is ready</h3>
+        <div class="row">
+          <input id="link" readonly aria-label="Share link">
+          <button class="quiet" id="copy">Copy</button>
+        </div>
+        <p id="countdown"></p>
+        <div class="fuse"><i id="resFuse"></i></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="links-h">
+      <div class="list-head">
+        <h2 id="links-h">Shared links</h2>
+        <div class="tabs">
+          <button data-tab="active" aria-pressed="true">Active (<span id="cActive">0</span>)</button>
+          <button data-tab="past" aria-pressed="false">Expired and revoked (<span id="cPast">0</span>)</button>
+        </div>
+      </div>
+      <ul id="list"></ul>
+      <div id="empty" class="empty">
+        <p id="emptyMsg">Loading your links…</p>
+        <button class="quiet" id="retry" hidden>Try again</button>
+      </div>
+    </section>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+const API = "https://zxhrkwd70j.execute-api.ap-southeast-2.amazonaws.com"; // no trailing slash
+const MAX_BYTES = 25 * 1024 * 1024;
+const OK_EXT = ["pdf", "txt", "doc", "docx", "xlsx", "png", "jpg", "jpeg"];
+const $ = id => document.getElementById(id);
+const nowSec = () => Math.floor(Date.now() / 1000);
+let selected = null, links = [], tab = "active", confirmingId = null, resultTimer, toastTimer, busy = false;
+
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const extOf = n => { const i = n.lastIndexOf("."); return i > 0 ? n.slice(i + 1).toLowerCase() : ""; };
+const statusOf = l => (l.revoked ? "revoked" : l.expiresAt <= nowSec() ? "expired" : "active");
+const isLow = (left, total) => left / total < 0.1 || left < 300;
+
+function fmtSize(b) { return b < 1024 ? b + " B" : b < 1048576 ? Math.round(b / 1024) + " KB" : (b / 1048576).toFixed(1) + " MB"; }
+function fmtLeft(sec) {
+  const d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${String(s).padStart(2, "0")}s` : `${s}s`;
+}
+function ago(ts) {
+  const s = nowSec() - ts;
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return Math.floor(s / 86400) + " days ago";
+}
+
+function toast(msg, bad = false) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.className = "show" + (bad ? " bad" : "");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.className = ""), 2800);
+}
+function say(msg, isError = false) { $("status").textContent = msg; $("status").className = isError ? "error" : ""; }
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand("copy"); } catch {}
+    ta.remove(); return ok;
+  }
+}
+
+async function api(path, body, method = "POST") {
+  let res;
+  try {
+    res = await fetch(API + path, {
+      method, headers: { "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch { throw new Error("Can't reach the server. Check your connection and try again."); }
+  let data = {};
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data.error || "Something went wrong. Try again.");
+  return data;
+}
+
+/* ---------- file picking ---------- */
+function renderDrop() {
+  $("drop").classList.toggle("has-file", !!selected);
+  $("dropMain").textContent = selected ? selected.name : "Drop a document here, or choose one";
+  $("dropSub").textContent = selected ? fmtSize(selected.size) + ". Choose a different file to replace it." : "PDF, Word, Excel, text, PNG or JPG, up to 25 MB";
+  $("go").disabled = !selected || busy;
+}
+function setFile(file) {
+  if (file) {
+    if (!OK_EXT.includes(extOf(file.name)) || !file.type) {
+      say("That file type isn't supported. Use PDF, Word, Excel, text, PNG or JPG.", true);
+      $("file").value = ""; selected = null; renderDrop(); return;
+    }
+    if (file.size > MAX_BYTES) {
+      say(`That file is ${fmtSize(file.size)}. The limit is 25 MB.`, true);
+      $("file").value = ""; selected = null; renderDrop(); return;
+    }
+    say("");
+  }
+  selected = file || null;
+  renderDrop();
+}
+$("file").onchange = e => setFile(e.target.files[0]);
+["dragenter", "dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0];
+  if (f) { try { $("file").files = e.dataTransfer.files; } catch {} setFile(f); }
+});
+
+/* ---------- upload ---------- */
+function uploadToS3(post, file) {
+  return new Promise((resolve, reject) => {
+    const form = new FormData();
+    Object.entries(post.fields).forEach(([k, v]) => form.append(k, v));
+    form.append("file", file); // must be last
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", post.url);
+    xhr.upload.onprogress = e => { if (e.lengthComputable) { $("bar").value = (e.loaded / e.total) * 100; say(`Uploading… ${Math.round((e.loaded / e.total) * 100)}%`); } };
+    xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error("The upload was rejected. Check the file type and size.")));
+    xhr.onerror = () => reject(new Error("The upload failed. Check the bucket's CORS rule."));
+    xhr.send(form);
+  });
+}
+
+function showResult(link) {
+  $("link").value = link.url;
+  $("result").hidden = false;
+  clearInterval(resultTimer);
+  const total = link.expiresAt - link.createdAt;
+  const tick = () => {
+    const left = link.expiresAt - nowSec(), cd = $("countdown"), f = $("resFuse");
+    if (left <= 0) { cd.textContent = "This link has expired."; cd.className = "expired"; f.style.width = "0%"; clearInterval(resultTimer); return; }
+    cd.className = ""; cd.textContent = `Works for another ${fmtLeft(left)}`;
+    f.style.width = Math.max(0, (left / total) * 100) + "%";
+    f.classList.toggle("low", isLow(left, total));
+  };
+  tick();
+  resultTimer = setInterval(tick, 1000);
+}
+
+$("go").onclick = async () => {
+  if (!selected) return;
+  busy = true; renderDrop();
+  $("result").hidden = true; $("bar").value = 0; $("bar").hidden = false;
+  try {
+    say("Preparing upload…");
+    const post = await api("/upload-url", { filename: selected.name, contentType: selected.type });
+    await uploadToS3(post, selected);
+    say("Creating link…");
+    const link = await api("/links", { key: post.key, expiresIn: Number(document.querySelector("input[name=expiry]:checked").value) });
+    showResult(link);
+    say("");
+    $("file").value = ""; selected = null;
+    tab = "active"; syncTabs();
+    loadLinks();
+  } catch (err) {
+    say(err.message, true);
+  } finally {
+    busy = false; $("bar").hidden = true; renderDrop();
+  }
+};
+
+$("copy").onclick = async () => {
+  toast((await copyText($("link").value)) ? "Link copied" : "Couldn't copy. Select the link and copy it manually.");
+};
+
+/* ---------- shared links ---------- */
+function itemHtml(l) {
+  const st = statusOf(l), live = st === "active", total = l.expiresAt - l.createdAt, left = l.expiresAt - nowSec();
+  const pct = Math.max(0, Math.min(100, (left / total) * 100)), ext = extOf(l.filename);
+  const label = st[0].toUpperCase() + st.slice(1);
+  const acts = !live ? "" : confirmingId === l.id
+    ? `<span class="ask">Revoke this link?</span><button class="danger" data-act="confirm">Yes, revoke</button><button class="quiet" data-act="cancel">Keep</button>`
+    : `<button class="quiet" data-act="copy">Copy link</button><button class="danger-line" data-act="revoke">Revoke</button>`;
+  return `<li class="item ${live ? "" : "dead"}" data-id="${esc(l.id)}">
+    <span class="ext" aria-hidden="true">${ext ? "." + esc(ext) : "file"}</span>
+    <div class="info">
+      <p class="fname" title="${esc(l.filename)}">${esc(l.filename)}</p>
+      <p class="sub"><span class="badge ${st}">${label}</span>${live ? `<span class="left">${fmtLeft(left)} left</span>` : ""}<span>Shared ${ago(l.createdAt)}</span></p>
+      ${live ? `<div class="fuse"><i class="${isLow(left, total) ? "low" : ""}" style="width:${pct}%"></i></div>` : ""}
+    </div>
+    <div class="acts">${acts}</div>
+  </li>`;
+}
+
+function renderLinks() {
+  const active = links.filter(l => statusOf(l) === "active"), past = links.filter(l => statusOf(l) !== "active");
+  $("cActive").textContent = active.length; $("cPast").textContent = past.length;
+  const shown = tab === "active" ? active : past;
+  $("list").innerHTML = shown.map(itemHtml).join("");
+  $("empty").hidden = shown.length > 0;
+  $("retry").hidden = true;
+  $("emptyMsg").textContent = tab === "active" ? "No active links. Upload a document to create one." : "Nothing here yet. Links that expire or are revoked will show up here.";
+  if (confirmingId) { const b = $("list").querySelector('[data-act="confirm"]'); if (b) b.focus(); }
+}
+
+async function loadLinks() {
+  try { links = (await api("/links", null, "GET")).links; renderLinks(); }
+  catch (err) {
+    $("list").innerHTML = ""; $("empty").hidden = false;
+    $("emptyMsg").textContent = "Couldn't load your links. " + err.message; $("retry").hidden = false;
+  }
+}
+$("retry").onclick = () => { $("emptyMsg").textContent = "Loading your links…"; $("retry").hidden = true; loadLinks(); };
+
+function syncTabs() { document.querySelectorAll(".tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tab === tab))); }
+document.querySelector(".tabs").onclick = e => {
+  const b = e.target.closest("button"); if (!b) return;
+  tab = b.dataset.tab; confirmingId = null; syncTabs(); renderLinks();
+};
+
+$("list").onclick = async e => {
+  const btn = e.target.closest("button"); if (!btn) return;
+  const id = btn.closest(".item").dataset.id, link = links.find(l => l.id === id); if (!link) return;
+  const act = btn.dataset.act;
+  if (act === "copy") toast((await copyText(link.url)) ? "Link copied" : "Couldn't copy. Try again.", false);
+  else if (act === "revoke") { confirmingId = id; renderLinks(); }
+  else if (act === "cancel") { confirmingId = null; renderLinks(); }
+  else if (act === "confirm") {
+    btn.disabled = true; btn.textContent = "Revoking…";
+    try {
+      await api("/links/" + encodeURIComponent(id), null, "DELETE");
+      link.revoked = true; confirmingId = null;
+      if ($("link").value === link.url) { $("result").hidden = true; clearInterval(resultTimer); }
+      renderLinks(); toast("Link revoked. It no longer works.");
+    } catch (err) { toast(err.message, true); btn.disabled = false; btn.textContent = "Yes, revoke"; }
+  }
+};
+
+// keep countdowns and fuses moving; flip rows to Expired without refetching
+setInterval(() => {
+  let expired = false;
+  document.querySelectorAll("#list .item:not(.dead)").forEach(li => {
+    const l = links.find(x => x.id === li.dataset.id); if (!l) return;
+    const left = l.expiresAt - nowSec(), total = l.expiresAt - l.createdAt;
+    if (left <= 0) { expired = true; return; }
+    li.querySelector(".left").textContent = fmtLeft(left) + " left";
+    const f = li.querySelector(".fuse i");
+    f.style.width = (left / total) * 100 + "%"; f.classList.toggle("low", isLow(left, total));
+  });
+  if (expired) renderLinks();
+}, 1000);
+
+renderDrop();
+loadLinks();
+</script>
+</body>
+</html>
